@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { getLiquidationData } from './liquidation';
 
 const SITE = 'https://sunhubatp.com';
 const BROKER = 'https://broker-api.sunhub.com/api/v1/listing/public/deals';
@@ -25,6 +24,17 @@ const liquidationCategories = [
 type Deal = { listing_id?: string; status?: string; title?: string; brand?: string; part_no?: string; wattage?: number; quantity?: number; totalQty?: number; state?: string; sub_category?: string };
 type LiquidationItem = { id: string; brand?: string; partNum?: string; model?: string; power?: string; capacity?: string; totalWatts?: string; notes?: string; type?: string };
 const memory = new Map<string, { until: number; items: Deal[] }>();
+let liquidationCache: { until: number; data: Record<string, LiquidationItem[]> } | undefined;
+
+async function getLiquidationData(): Promise<Record<string, LiquidationItem[]>> {
+  if (liquidationCache && liquidationCache.until > Date.now()) return liquidationCache.data;
+  const response = await fetch(`${SITE}/api/liquidation`, { signal: AbortSignal.timeout(12000) });
+  if (!response.ok) throw new Error(`Liquidation API HTTP ${response.status}`);
+  const data = await response.json();
+  if (!liquidationCategories.every(category => Array.isArray(data[category.key]))) throw new Error('Invalid liquidation API response');
+  liquidationCache = { until: Date.now() + 60_000, data };
+  return data;
+}
 
 function esc(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);

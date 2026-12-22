@@ -87,8 +87,18 @@ function parseEquipment(rows: Rows, tab: 'inverters' | 'batteries' | 'accessorie
 let cache: { data: any; ts: number } | null = null;
 const CACHE_TTL = 5 * 60 * 1000;
 
-export async function getLiquidationData() {
-  if (cache && Date.now() - cache.ts < CACHE_TTL) return cache.data;
+export default async function handler(req: any, res: any) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (req.method === 'OPTIONS') return res.status(200).end();
+
+  if (cache && Date.now() - cache.ts < CACHE_TTL) {
+    return res.status(200).json(cache.data);
+  }
+
+  try {
     const [residential, commercial, inverters, batteries, accessories] = await Promise.all([
       readTab('residentialModules'), readTab('ciModules'), readTab('inverters'),
       readTab('batteries'), readTab('accessories'),
@@ -102,18 +112,7 @@ export async function getLiquidationData() {
     };
 
     cache = { data, ts: Date.now() };
-    return data;
-}
-
-export default async function handler(req: any, res: any) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-
-  if (req.method === 'OPTIONS') return res.status(200).end();
-
-  try {
-    res.status(200).json(await getLiquidationData());
+    res.status(200).json(data);
   } catch (err: any) {
     console.error('[/api/liquidation]', err?.message);
     res.status(500).json({ error: 'Failed to fetch liquidation data' });

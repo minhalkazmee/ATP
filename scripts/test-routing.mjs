@@ -18,6 +18,8 @@ assert.equal(config.trailingSlash, false);
 assert.equal(config.rewrites.at(-1).destination, '/api/seo?path=/$1');
 assert.equal(config.functions['api/seo.ts'].includeFiles, 'index.html');
 const home = await readFile('dist/index.html', 'utf8');
+const seoSource = await readFile('api/seo.ts', 'utf8');
+assert.ok(!/from\s+['"]\.\//.test(seoSource), 'SEO function must not have unresolved relative imports in Vercel runtime');
 for (const path of ['/inventory/solar-panels', '/inventory/misc', '/liquidation']) assert.ok(home.includes(`href="${path}"`));
 const dashboard = await readFile('dist/dashboard/index.html', 'utf8');
 assert.match(dashboard, /name="robots" content="noindex, nofollow"/);

@@ -15,9 +15,15 @@ let now = 1_000_000;
 let revision = 1;
 Date.now = () => now;
 const json = data => ({ ok: true, json: async () => data });
-const csv = data => ({ ok: true, text: async () => data });
 globalThis.fetch = async url => {
   const address = new URL(url);
+  if (address.hostname === 'sunhubatp.com' && address.pathname === '/api/liquidation') return json({
+    residentialModules: [{ id: 'res-1', brand: 'Residential', partNum: `RES-${revision}`, power: '500W', totalWatts: '10000W' }],
+    ciModules: [{ id: 'ci-1', brand: 'Commercial', partNum: `COM-${revision}`, power: '600W', totalWatts: '12000W' }],
+    inverters: [{ id: 'inverters-1', type: 'String', brand: 'InverterBrand', model: `INV-${revision}`, power: '5kW' }],
+    batteries: [{ id: 'batteries-1', type: 'Battery', brand: 'BatteryBrand', model: `BAT-${revision}`, capacity: '10 kWh' }],
+    accessories: [{ id: 'accessories-1', type: 'Racking', brand: 'Pegasus', model: `PEG-${revision}`, notes: 'Tile flashing' }, { id: 'accessories-2', type: 'Racking', brand: 'Other', model: `OTH-${revision}`, notes: 'Mount' }],
+  });
   if (address.hostname === 'broker-api.sunhub.com') {
     const category = address.searchParams.get('category');
     const page = Number(address.searchParams.get('page'));
@@ -25,14 +31,6 @@ globalThis.fetch = async url => {
       { listing_id: category === 'duplicate-test' ? `${category}-same` : `${category}-${page}`, status: 'Active', title: `${category} listing ${page} revision ${revision}`, brand: 'Sunhub', part_no: `PART-${page}`, wattage: 500 },
       { listing_id: `${category}-inactive-${page}`, status: 'Inactive', title: 'Inactive item' },
     ] });
-  }
-  if (address.hostname === 'docs.google.com') {
-    const gid = address.searchParams.get('gid');
-    if (gid === '1610220700') return csv(`x,y,z,MFG,Part #,Watts,Total,Notes\nx,y,z,Residential,RES-${revision},500,10000,Current`);
-    if (gid === '765662736') return csv(`MFG,Part #,Watts,Total,Notes\nCommercial,COM-${revision},600,12000,Current`);
-    if (gid === '801981164') return csv(`x,y,Type,Brand,Model,Power,Notes\nx,y,String,InverterBrand,INV-${revision},5kW,Current`);
-    if (gid === '1257060803') return csv(`Type,Brand,Model,Capacity,Notes\nBattery,BatteryBrand,BAT-${revision},10 kWh,Current`);
-    if (gid === '1382719208') return csv(`Type,Brand,Model,Notes\nRacking,Pegasus,PEG-${revision},Tile flashing\nRacking,Other,OTH-${revision},Mount`);
   }
   throw new Error(`Unexpected URL ${url}`);
 };
