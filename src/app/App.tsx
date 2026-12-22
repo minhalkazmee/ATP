@@ -18,10 +18,12 @@ const Liquidation = lazy(() => import("./pages/Liquidation"));
 const liquidationSubRoutes: Record<string, string> = {
   '/liquidation/residential-modules': 'liq-residential',
   '/liquidation/commercial-modules': 'liq-ci',
+  '/liquidation/batteries': 'liq-batteries',
+  '/liquidation/accessories': 'liq-accessories',
   '/liquidation/inverters': 'liq-inverters',
 };
 
-const _path = window.location.pathname;
+const _path = window.location.pathname.toLowerCase().replace(/\/$/, "");
 const isLiquidationRoute = _path === '/liquidation' || _path.startsWith('/liquidation/');
 
 // Render dashboard/liquidation for their routes
@@ -46,7 +48,7 @@ const categoryLabels: Record<string, string> = {
 
 export default function App() {
   if (window.location.pathname === '/dashboard') return <Suspense fallback={<div role="status" className="p-8">Loading dashboard…</div>}><Dashboard /></Suspense>;
-  if (isLiquidationRoute) return <Suspense fallback={<div role="status" className="p-8">Loading liquidation deals…</div>}><Liquidation scrollTo={liquidationSubRoutes[window.location.pathname]} /></Suspense>;
+  if (isLiquidationRoute) return <Suspense fallback={<div role="status" className="p-8">Loading liquidation deals…</div>}><Liquidation scrollTo={liquidationSubRoutes[_path]} /></Suspense>;
   const [activeTab, setActiveTab] = useState("solar-panels");
   const [watchlistOpen, setWatchlistOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);

@@ -12,11 +12,13 @@ const liquidationLinks = [
   { name: "Residential Modules", href: "/liquidation/residential-modules" },
   { name: "C&I Modules", href: "/liquidation/commercial-modules" },
   { name: "Inverters", href: "/liquidation/inverters" },
+  { name: "Batteries", href: "/liquidation/batteries" },
+  { name: "Accessories", href: "/liquidation/accessories" },
 ];
 
 export function Navbar({ onOpenWatchlist }: { onOpenWatchlist?: () => void }) {
   const [open, setOpen] = useState(false);
-  const pathname = window.location.pathname;
+  const pathname = window.location.pathname.toLowerCase();
   const isLiquidation = pathname === "/liquidation" || pathname.startsWith("/liquidation/");
 
   const links = isLiquidation
@@ -42,7 +44,7 @@ export function Navbar({ onOpenWatchlist }: { onOpenWatchlist?: () => void }) {
         </a>
 
         {/* Desktop links */}
-        <div className="hidden items-center gap-7 md:flex">
+        <div className={isLiquidation ? "hidden items-center gap-4 xl:flex" : "hidden items-center gap-7 md:flex"}>
           {links.map((l) => (
             <a
               key={l.name}
@@ -59,7 +61,7 @@ export function Navbar({ onOpenWatchlist }: { onOpenWatchlist?: () => void }) {
             </a>
           ))}
           <div className="flex items-center gap-4">
-            <button type="button" aria-label="Open my watchlist"
+            {onOpenWatchlist && <button type="button" aria-label="Open my watchlist"
               onClick={onOpenWatchlist}
               className="flex items-center gap-2 transition-all hover:brightness-105 active:scale-95"
               style={{
@@ -77,7 +79,7 @@ export function Navbar({ onOpenWatchlist }: { onOpenWatchlist?: () => void }) {
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               My Watchlist
-            </button>
+            </button>}
             <a
               href="tel:+18004099172"
               className="text-[#374151] hover:text-[#FF6B00] transition-colors"
@@ -95,14 +97,14 @@ export function Navbar({ onOpenWatchlist }: { onOpenWatchlist?: () => void }) {
           </div>
         </div>
 
-        <button type="button" className="text-gray-700 md:hidden" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-navigation" onClick={() => setOpen(!open)}>
+        <button type="button" className={isLiquidation ? "text-gray-700 xl:hidden" : "text-gray-700 md:hidden"} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-navigation" onClick={() => setOpen(!open)}>
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
       {/* Mobile menu content */}
       {open && (
-        <div id="mobile-navigation" className="md:hidden border-t px-5 py-4 pb-6 bg-white shadow-lg space-y-1">
+        <div id="mobile-navigation" className={`${isLiquidation ? "xl:hidden" : "md:hidden"} border-t px-5 py-4 pb-6 bg-white shadow-lg space-y-1`}>
           {links.map((link) => (
             <a
               key={link.name}
@@ -119,7 +121,7 @@ export function Navbar({ onOpenWatchlist }: { onOpenWatchlist?: () => void }) {
               {link.name}
             </a>
           ))}
-          <button
+          {onOpenWatchlist && <button
             onClick={() => { onOpenWatchlist?.(); setOpen(false); }}
             className="flex items-center gap-2 mt-3 w-full"
             style={{
@@ -132,7 +134,7 @@ export function Navbar({ onOpenWatchlist }: { onOpenWatchlist?: () => void }) {
           >
             <SlidersHorizontal className="h-4 w-4" />
             My Watchlist
-          </button>
+          </button>}
           <div className="mt-4 flex flex-col gap-3 border-t pt-5 px-2">
             <a
               href="tel:+18004099172"

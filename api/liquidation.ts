@@ -2,14 +2,18 @@
 
 const SHEET_ID = '1P-vFwxjM9DOfSDW_w-rSqpW4tqxHqnFh1XF0e4vSqLM';
 const TABS = {
-  residentialModules: '0',
+  residentialModules: '1610220700',
   ciModules: '765662736',
   inverters: '801981164',
+  batteries: '1257060803',
   accessories: '1382719208',
 };
 
-function sheetUrl(gid: string): string {
-  return `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${gid}`;
+// The visualization API drops mixed text/numeric values in the capacity column.
+async function readTab(tab: keyof typeof TABS) {
+  const response = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${TABS[tab]}`);
+  if (!response.ok) throw new Error(`${tab} export failed (${response.status})`);
+  return parseCSV(await response.text());
 }
 
 function parseCSV(csv: string): string[][] {
@@ -51,102 +55,32 @@ function parseCSV(csv: string): string[][] {
   return rows;
 }
 
-interface LiquidationModule {
-  id: string;
-  brand: string;
-  partNum: string;
-  power: string;
-  totalWatts: string;
-  notes: string;
+type Rows = string[][];
+
+function parseModules(rows: Rows, offset: number, prefix: string) {
+  const cells = rows.map(row => row.slice(offset));
+  const header = cells.findIndex(([brand, part]) => brand === 'MFG' && part === 'Part #');
+  if (header < 0) throw new Error(`Missing ${prefix} module headers`);
+  return cells.flatMap(([brand, partNum, watts = '', totalWatts = '', notes = ''], i) => {
+    if (i <= header || !brand || !partNum || brand === 'MFG' || brand === 'Column 1') return [];
+    const power = /^\d+(?:\.\d+)?$/.test(watts) ? watts + 'W' : watts;
+    return [{ id: prefix + '-' + i, brand, partNum, power, totalWatts, notes }];
+  });
 }
 
-interface LiquidationInverter {
-  id: string;
-  type: string;
-  brand: string;
-  model: string;
-  power: string;
-}
-
-interface LiquidationAccessory {
-  id: string;
-  type: string;
-  brand: string;
-  model: string;
-  notes: string;
-}
-
-// Residential Modules (gid=0): columns = (empty), (Call?), (empty), Brand, Part#, Power, TotalWatts, Notes
-function parseResidentialModules(csv: string): LiquidationModule[] {
-  const rows = parseCSV(csv);
-  const items: LiquidationModule[] = [];
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    const brand = (r[3] || '').replace(/^MFG\s*/i, '').trim();
-    const partNum = (r[4] || '').replace(/^Part #\s*/i, '').trim();
-    const power = (r[5] || '').replace(/^Power\s*/i, '').trim();
-    const totalWatts = (r[6] || '').replace(/^Total Watts\s*/i, '').trim();
-    const notes = (r[7] || '').replace(/^Notes\s*/i, '').trim();
-    if (!brand || !partNum) continue;
-    items.push({ id: `res-${i}`, brand, partNum, power, totalWatts, notes });
-  }
-  return items;
-}
-
-// C&I Modules (gid=765662736): columns = MFG, Part#, Power, TotalWatts, Notes, ...
-function parseCIModules(csv: string): LiquidationModule[] {
-  const rows = parseCSV(csv);
-  const items: LiquidationModule[] = [];
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    const brand = (r[0] || '').trim();
-    const partNum = (r[1] || '').trim();
-    const power = (r[2] || '').trim();
-    const totalWatts = (r[3] || '').trim();
-    const notes = (r[4] || '').trim();
-    // Skip header row
-    if (brand === 'MFG' || !brand || !partNum) continue;
-    items.push({ id: `ci-${i}`, brand, partNum, power: power ? `${power}W` : '', totalWatts, notes });
-  }
-  return items;
-}
-
-// Inverters (gid=801981164): columns = (empty), (empty), Type, Brand, Model, Power
-function parseInverters(csv: string): LiquidationInverter[] {
-  const rows = parseCSV(csv);
-  const items: LiquidationInverter[] = [];
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    const type = (r[2] || '').trim();
-    const brand = (r[3] || '').trim();
-    const model = (r[4] || '').trim();
-    const power = (r[5] || '').trim();
-    // Skip headers and section dividers
-    if (type === 'Type' && brand === 'Brand') continue;
-    if (!brand && !model) continue;
-    // Skip section labels (e.g. "C&I Inverters & Accessories")
-    if (type && !brand && !model) continue;
-    items.push({ id: `inv-${i}`, type, brand, model, power });
-  }
-  return items;
-}
-
-// Accessories (gid=1382719208): columns = Type, Brand, Model, Notes
-function parseAccessories(csv: string): LiquidationAccessory[] {
-  const rows = parseCSV(csv);
-  const items: LiquidationAccessory[] = [];
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    const type = (r[0] || '').trim();
-    const brand = (r[1] || '').trim();
-    const model = (r[2] || '').trim();
-    const notes = (r[3] || '').trim();
-    // Skip header row
-    if (type === 'Type' && brand === 'Brand') continue;
-    if (!brand) continue;
-    items.push({ id: `acc-${i}`, type, brand, model, notes });
-  }
-  return items;
+function parseEquipment(rows: Rows, tab: 'inverters' | 'batteries' | 'accessories') {
+  const cells = rows.map(row => row.slice(tab === 'inverters' ? 2 : 0));
+  const header = cells.findIndex(([, brand, model]) => brand === 'Brand' && model === 'Model');
+  if (header < 0) throw new Error(`Missing ${tab} headers`);
+  return cells.flatMap(([type, brand, model, fourth = '', fifth = ''], i) => {
+    if (i <= header || !brand || !model || (brand === 'Brand' && model === 'Model')) return [];
+    return [{
+      id: tab + '-' + i, type, brand, model,
+      power: tab === 'inverters' ? fourth : '',
+      capacity: tab === 'batteries' ? fourth : '',
+      notes: tab === 'accessories' ? fourth : fifth,
+    }];
+  });
 }
 
 // Cache: 5 minutes
@@ -165,16 +99,16 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const [resCSV, ciCSV, invCSV] = await Promise.all([
-      fetch(sheetUrl(TABS.residentialModules)).then(r => r.text()),
-      fetch(sheetUrl(TABS.ciModules)).then(r => r.text()),
-      fetch(sheetUrl(TABS.inverters)).then(r => r.text()),
+    const [residential, commercial, inverters, batteries, accessories] = await Promise.all([
+      readTab('residentialModules'), readTab('ciModules'), readTab('inverters'),
+      readTab('batteries'), readTab('accessories'),
     ]);
-
     const data = {
-      residentialModules: parseResidentialModules(resCSV),
-      ciModules: parseCIModules(ciCSV),
-      inverters: parseInverters(invCSV),
+      residentialModules: parseModules(residential, 3, 'res'),
+      ciModules: parseModules(commercial, 0, 'ci'),
+      inverters: parseEquipment(inverters, 'inverters'),
+      batteries: parseEquipment(batteries, 'batteries'),
+      accessories: parseEquipment(accessories, 'accessories'),
     };
 
     cache = { data, ts: Date.now() };

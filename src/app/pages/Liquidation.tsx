@@ -21,18 +21,22 @@ interface LiquidationModule {
   notes: string;
 }
 
-interface LiquidationInverter {
+interface LiquidationEquipment {
   id: string;
   type: string;
   brand: string;
   model: string;
+  capacity: string;
+  notes: string;
   power: string;
 }
 
 interface LiquidationData {
   residentialModules: LiquidationModule[];
   ciModules: LiquidationModule[];
-  inverters: LiquidationInverter[];
+  inverters: LiquidationEquipment[];
+  batteries: LiquidationEquipment[];
+  accessories: LiquidationEquipment[];
 }
 
 /* ════════════════════════════════════
@@ -122,10 +126,10 @@ function moduleInquiryData(r: LiquidationModule, category: string): Record<strin
   };
 }
 
-function inverterInquiryData(r: LiquidationInverter): Record<string, unknown> {
+function equipmentInquiryData(r: LiquidationEquipment, title: string): Record<string, unknown> {
   return {
     sku: r.id, name: `${r.brand} ${r.model}`, part: r.model,
-    category: 'Liquidation - Inverters', price: 'Contact Us',
+    category: `Liquidation - ${title}`, price: 'Contact Us',
     type: r.type, power: r.power,
   };
 }
@@ -133,6 +137,7 @@ function inverterInquiryData(r: LiquidationInverter): Record<string, unknown> {
 function ExpandBtn({ expanded, onClick, onExpand }: { expanded: boolean; onClick: () => void; onExpand?: () => void }) {
   return (
     <button
+      aria-expanded={expanded} aria-label="Product details"
       onClick={() => { if (!expanded) onExpand?.(); onClick(); }}
       className="flex h-5 w-5 items-center justify-center rounded transition-colors hover:bg-gray-100"
     >
@@ -235,7 +240,7 @@ function SectionFooter({ filtered, total }: { filtered: number; total: number })
    ════════════════════════════════════ */
 
 function LiquidationHero({ data }: { data: LiquidationData }) {
-  const totalDeals = data.residentialModules.length + data.ciModules.length + data.inverters.length;
+  const totalDeals = Object.values(data).reduce((sum, rows) => sum + rows.length, 0);
 
   const dealsMotionValue = useMotionValue(0);
   const displayDeals = useTransform(dealsMotionValue, (v) =>
@@ -250,8 +255,8 @@ function LiquidationHero({ data }: { data: LiquidationData }) {
 
   const formatNumber = (num: number) => new Intl.NumberFormat("en-US").format(Math.round(num));
 
-  const StatBox = ({ title, deals }: { title: string; deals: number }) => (
-    <div className="flex-1 rounded-lg border border-gray-200 bg-[#FAFAFA] overflow-hidden shadow-sm">
+  const StatBox = ({ title, deals, id }: { title: string; deals: number; id: string }) => (
+    <a href={`#liq-${id}`} className="rounded-lg border border-gray-200 bg-[#FAFAFA] overflow-hidden shadow-sm hover:border-orange-400">
       <div className="bg-[#EBF3FF] py-2 border-b border-gray-200">
         <h3 className="text-center font-bold text-[#0B2545] text-xs sm:text-sm uppercase tracking-wider">{title}</h3>
       </div>
@@ -259,7 +264,7 @@ function LiquidationHero({ data }: { data: LiquidationData }) {
         <span className="font-semibold text-gray-800 text-sm">Available Listings</span>
         <span className="text-gray-600 text-sm">{formatNumber(deals)}</span>
       </div>
-    </div>
+    </a>
   );
 
   return (
@@ -286,10 +291,12 @@ function LiquidationHero({ data }: { data: LiquidationData }) {
           </div>
         </div>
 
-        <div className="flex flex-col md:flex-row gap-4 max-w-5xl mx-auto">
-          <StatBox title="Residential Modules" deals={data.residentialModules.length} />
-          <StatBox title="C&I Modules" deals={data.ciModules.length} />
-          <StatBox title="Inverters" deals={data.inverters.length} />
+        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+          <StatBox id="residential" title="Residential Modules" deals={data.residentialModules.length} />
+          <StatBox id="ci" title="C&I Modules" deals={data.ciModules.length} />
+          <StatBox id="inverters" title="Inverters" deals={data.inverters.length} />
+          <StatBox id="batteries" title="Batteries" deals={data.batteries.length} />
+          <StatBox id="accessories" title="Accessories" deals={data.accessories.length} />
         </div>
       </div>
     </section>
@@ -389,10 +396,15 @@ function ModulesSection({ id, title, icon, data, categoryLabel }: {
 }
 
 /* ════════════════════════════════════
-   INVERTERS SECTION
+   EQUIPMENT SECTIONS
    ════════════════════════════════════ */
 
-function InvertersSection({ data }: { data: LiquidationInverter[] }) {
+function EquipmentSection({ tab, data }: { tab: "inverters" | "batteries" | "accessories"; data: LiquidationEquipment[] }) {
+  const title = { inverters: "Inverters", batteries: "Batteries", accessories: "Accessories" }[tab];
+  const typeLabel = tab === "batteries" ? "Sector" : "Type";
+  const field = { inverters: "power", batteries: "capacity", accessories: "notes" } as const;
+  const detail = field[tab];
+  const detailLabel = { power: "Power", capacity: "Capacity", notes: "Notes" }[detail];
   const [expanded, setExpanded] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
   const [brandFilter, setBrandFilter] = useState("All");
@@ -410,18 +422,18 @@ function InvertersSection({ data }: { data: LiquidationInverter[] }) {
   const hasFilters = brandFilter !== "All" || typeFilter !== "All";
 
   return (
-    <section id="liq-inverters" className="scroll-mt-[90px]">
-      <SectionHeading title="Inverters" />
+    <section id={`liq-${tab}`} className="scroll-mt-[90px]">
+      <SectionHeading title={title} />
 
       <div className="mb-6 rounded-xl p-4" style={{ background: "#FAFAFA", border: "1px solid #F3F4F6" }}>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <FilterSelect label="Manufacturer" value={brandFilter} onChange={v => { setBrandFilter(v); setVisibleCount(ITEMS_PER_PAGE); }} options={brands} />
-          <FilterSelect label="Type" value={typeFilter} onChange={v => { setTypeFilter(v); setVisibleCount(ITEMS_PER_PAGE); }} options={types} />
+          <FilterSelect label={typeLabel} value={typeFilter} onChange={v => { setTypeFilter(v); setVisibleCount(ITEMS_PER_PAGE); }} options={types} />
         </div>
         {hasFilters && <ClearFiltersBtn onClick={() => { setBrandFilter("All"); setTypeFilter("All"); setVisibleCount(ITEMS_PER_PAGE); }} />}
       </div>
 
-      {filtered.length === 0 ? <EmptyState message="No inverters match your filters." /> : (
+      {filtered.length === 0 ? <EmptyState message={`No ${tab} match your filters.`} /> : (
         <div className="overflow-x-auto rounded-xl" style={{ border: "1px solid #E5E7EB" }}>
           <table className="w-full md:min-w-[900px]">
             <thead>
@@ -429,8 +441,8 @@ function InvertersSection({ data }: { data: LiquidationInverter[] }) {
                 <th style={{ ...thStyle, width: 30 }}></th>
                 <th style={thStyle}>Manufacturer</th>
                 <th style={thStyle}>Model</th>
-                <th style={thStyle} className={H}>Type</th>
-                <th style={thStyle} className={H}>Power</th>
+                <th style={thStyle} className={H}>{typeLabel}</th>
+                <th style={thStyle} className={H}>{detailLabel}</th>
                 <th style={thStyle}>Inquiry</th>
               </tr>
             </thead>
@@ -443,14 +455,14 @@ function InvertersSection({ data }: { data: LiquidationInverter[] }) {
                       <td style={tdStyle}>
                         <ExpandBtn expanded={isExp}
                           onClick={() => setExpanded(isExp ? null : r.id)}
-                          onExpand={() => track('product_expand', { name: `${r.brand} ${r.model}`, category: 'liquidation-inverters' })}
+                          onExpand={() => track('product_expand', { name: `${r.brand} ${r.model}`, category: `liquidation-${tab}` })}
                         />
                       </td>
                       <td style={tdStyle}>{r.brand}</td>
-                      <td style={tdStyle}>{r.model}</td>
+                      <td style={{ ...tdStyle, whiteSpace: "normal", overflowWrap: "anywhere", minWidth: 130 }}>{r.model}</td>
                       <td style={tdStyle} className={H}>{r.type}</td>
-                      <td style={tdStyle} className={H}>{r.power}</td>
-                      <td style={tdStyle}><InquireBtn trackingData={inverterInquiryData(r)} /></td>
+                      <td style={{ ...tdStyle, whiteSpace: "normal", maxWidth: 300 }} className={H}>{r[detail] || "—"}</td>
+                      <td style={tdStyle}><InquireBtn trackingData={equipmentInquiryData(r, title)} /></td>
                     </tr>
                     <AnimatePresence>
                       {isExp && (
@@ -463,8 +475,9 @@ function InvertersSection({ data }: { data: LiquidationInverter[] }) {
                             >
                               <div style={{ padding: "16px 24px", background: "#FAFAFA", borderBottom: "1px solid #F3F4F6" }}>
                                 <div className="grid grid-cols-2 gap-x-8 gap-y-3 md:flex md:flex-wrap md:gap-x-12 md:gap-y-3">
-                                  <div className="md:hidden"><DetailItem label="Type" value={r.type} /></div>
-                                  <div className="md:hidden"><DetailItem label="Power" value={r.power} /></div>
+                                  <div className="md:hidden"><DetailItem label={typeLabel} value={r.type} /></div>
+                                  <div className="md:hidden"><DetailItem label={detailLabel} value={r[detail] || "—"} /></div>
+                                  {detail !== "notes" && r.notes && <DetailItem label="Notes" value={r.notes} />}
                                 </div>
                               </div>
                             </motion.div>
@@ -480,7 +493,7 @@ function InvertersSection({ data }: { data: LiquidationInverter[] }) {
         </div>
       )}
       <SectionFooter filtered={filtered.length} total={data.length} />
-      <ShowMoreButton onClick={() => setVisibleCount(v => v + ITEMS_PER_PAGE)} remaining={remaining} itemLabel="inverters" />
+      <ShowMoreButton onClick={() => setVisibleCount(v => v + ITEMS_PER_PAGE)} remaining={remaining} itemLabel={tab} />
     </section>
   );
 }
@@ -490,7 +503,7 @@ function InvertersSection({ data }: { data: LiquidationInverter[] }) {
    ════════════════════════════════════ */
 
 export default function Liquidation({ scrollTo }: { scrollTo?: string }) {
-  const [data, setData] = useState<LiquidationData>({ residentialModules: [], ciModules: [], inverters: [] });
+  const [data, setData] = useState<LiquidationData>({ residentialModules: [], ciModules: [], inverters: [], batteries: [], accessories: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -513,9 +526,10 @@ export default function Liquidation({ scrollTo }: { scrollTo?: string }) {
         setError(err.message || 'Failed to load liquidation inventory');
       } finally {
         setLoading(false);
-        if (scrollTo) {
+        const target = window.location.hash.slice(1) || scrollTo;
+        if (target) {
           setTimeout(() => {
-            const el = document.getElementById(scrollTo);
+            const el = document.getElementById(target);
             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }, 100);
         }
@@ -550,7 +564,9 @@ export default function Liquidation({ scrollTo }: { scrollTo?: string }) {
               data={data.residentialModules} />
             <ModulesSection id="liq-ci" title="C&I Modules" categoryLabel="Liquidation - C&I Modules"
               data={data.ciModules} />
-            <InvertersSection data={data.inverters} />
+            <EquipmentSection tab="inverters" data={data.inverters} />
+            <EquipmentSection tab="batteries" data={data.batteries} />
+            <EquipmentSection tab="accessories" data={data.accessories} />
           </div>
         )}
       </div>
