@@ -22,9 +22,18 @@ const liquidationSubRoutes: Record<string, string> = {
   '/liquidation/accessories': 'liq-accessories',
   '/liquidation/inverters': 'liq-inverters',
 };
+const liquidationCategoryRoutes: Record<string, 'residentialModules' | 'ciModules' | 'inverters' | 'batteries' | 'accessories'> = {
+  '/liquidation/residential-modules': 'residentialModules',
+  '/liquidation/commercial-modules': 'ciModules',
+  '/liquidation/inverters': 'inverters',
+  '/liquidation/batteries': 'batteries',
+  '/liquidation/accessories': 'accessories',
+  '/liquidation/accessories/pegasus': 'accessories',
+};
 
 const _path = window.location.pathname.toLowerCase().replace(/\/$/, "");
 const isLiquidationRoute = _path === '/liquidation' || _path.startsWith('/liquidation/');
+const inventoryRouteCategory = _path.match(/^\/inventory\/(solar-panels|inverters|storage|racking|accessories|diy|components|misc)$/)?.[1];
 
 // Render dashboard/liquidation for their routes
 if (window.location.pathname === '/dashboard' || isLiquidationRoute) {
@@ -48,8 +57,8 @@ const categoryLabels: Record<string, string> = {
 
 export default function App() {
   if (window.location.pathname === '/dashboard') return <Suspense fallback={<div role="status" className="p-8">Loading dashboard…</div>}><Dashboard /></Suspense>;
-  if (isLiquidationRoute) return <Suspense fallback={<div role="status" className="p-8">Loading liquidation deals…</div>}><Liquidation scrollTo={liquidationSubRoutes[_path]} /></Suspense>;
-  const [activeTab, setActiveTab] = useState("solar-panels");
+  if (isLiquidationRoute) return <Suspense fallback={<div role="status" className="p-8">Loading liquidation deals…</div>}><Liquidation scrollTo={liquidationSubRoutes[_path]} focusCategory={liquidationCategoryRoutes[_path]} brand={_path === '/liquidation/accessories/pegasus' ? 'Pegasus' : undefined} /></Suspense>;
+  const [activeTab, setActiveTab] = useState(inventoryRouteCategory || "solar-panels");
   const [watchlistOpen, setWatchlistOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [prefs, setPrefs] = useState<WatchlistPrefs>(loadPrefs);
@@ -116,6 +125,10 @@ export default function App() {
   };
 
   const handleTabClick = useCallback((id: string) => {
+    if (inventoryRouteCategory && id !== inventoryRouteCategory) {
+      window.location.assign(`/inventory/${id}`);
+      return;
+    }
     setActiveTab(id);
     const catProps = { category: id, label: categoryLabels[id] ?? id, timestamp: new Date().toISOString() };
     trackEvent('category_viewed', catProps);
@@ -154,9 +167,9 @@ export default function App() {
   return (
     <div className="min-h-screen bg-white" style={{ fontFamily: "Inter, sans-serif" }}>
       <Navbar onOpenWatchlist={() => setWatchlistOpen(true)} />
-      {!prefs.focusMode && <HeroStrip data={data} loading={loading} error={error} />}
+      {!prefs.focusMode && <HeroStrip data={data} loading={loading} error={error} title={inventoryRouteCategory ? `${categoryLabels[inventoryRouteCategory]} Inventory` : undefined} />}
       {!prefs.focusMode && <CategoryTabs active={activeTab} onTabClick={handleTabClick} />}
-      <InventorySections refs={refs} data={data} loading={loading} error={error} onRetry={loadData} prefs={prefs} onInquireOpenChange={v => { inquireOpenRef.current = v; }} />
+      <InventorySections refs={refs} data={data} loading={loading} error={error} onRetry={loadData} prefs={prefs} focusCategory={inventoryRouteCategory} onInquireOpenChange={v => { inquireOpenRef.current = v; }} />
       {!prefs.focusMode && <FAQSection />}
       <Footer />
       <WatchlistDrawer open={watchlistOpen} onClose={() => setWatchlistOpen(false)} prefs={prefs} onChange={setPrefs} />

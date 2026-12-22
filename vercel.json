@@ -1,5 +1,20 @@
 {
+  "trailingSlash": false,
   "rewrites": [
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/sitemap.xml", "destination": "/api/seo?path=/sitemap.xml" },
+    { "source": "/inventory/:category/:id", "destination": "/api/seo?path=/inventory/:category/:id" },
+    { "source": "/inventory/:category", "destination": "/api/seo?path=/inventory/:category" },
+    { "source": "/liquidation/:category/item/:id", "destination": "/api/seo?path=/liquidation/:category/item/:id" },
+    { "source": "/liquidation/:category/pegasus", "destination": "/api/seo?path=/liquidation/:category/pegasus" },
+    { "source": "/liquidation/:category", "destination": "/api/seo?path=/liquidation/:category" },
+    { "source": "/liquidation", "destination": "/api/seo?path=/liquidation" },
+    { "source": "/dashboard", "destination": "/index.html" },
+    { "source": "/((?!api/).*)", "destination": "/api/seo?path=/$1" }
+  ],
+  "functions": {
+    "api/seo.ts": { "includeFiles": "index.html", "maxDuration": 60 }
+  },
+  "headers": [
+    { "source": "/dashboard", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
   ]
 }

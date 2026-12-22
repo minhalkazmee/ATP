@@ -4,7 +4,9 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && node scripts/prerender-seo.mjs",
+    "seo:test": "node scripts/test-seo.mjs",
+    "routing:test": "node scripts/test-routing.mjs",
     "dev": "vite"
   },
   "dependencies": {

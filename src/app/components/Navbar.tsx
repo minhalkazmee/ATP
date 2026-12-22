@@ -20,11 +20,12 @@ export function Navbar({ onOpenWatchlist }: { onOpenWatchlist?: () => void }) {
   const [open, setOpen] = useState(false);
   const pathname = window.location.pathname.toLowerCase();
   const isLiquidation = pathname === "/liquidation" || pathname.startsWith("/liquidation/");
+  const isInventoryCategory = pathname.startsWith('/inventory/');
 
   const links = isLiquidation
     ? [...liquidationLinks, { name: "← Back to Home", href: "/" }]
     : [
-        ...homeLinks.map(({ name, hash }) => ({ name, href: `#${hash}` })),
+        ...homeLinks.map(({ name, hash }) => ({ name, href: isInventoryCategory ? `/inventory/${hash}` : `#${hash}` })),
         { name: "Liquidation", href: "/liquidation" },
       ];
 

@@ -1009,9 +1009,10 @@ interface InventorySectionsProps {
   onRetry: () => void;
   prefs?: WatchlistPrefs;
   onInquireOpenChange?: (open: boolean) => void;
+  focusCategory?: string;
 }
 
-export function InventorySections({ refs, data, loading, error, onRetry, prefs, onInquireOpenChange }: InventorySectionsProps) {
+export function InventorySections({ refs, data, loading, error, onRetry, prefs, onInquireOpenChange, focusCategory }: InventorySectionsProps) {
   // Register the module-level callback so InquireBtn can notify the parent
   useEffect(() => {
     _onInquireOpenChange = onInquireOpenChange ?? null;
@@ -1029,19 +1030,20 @@ export function InventorySections({ refs, data, loading, error, onRetry, prefs, 
   }
 
   const hidden = prefs?.hiddenCategories ?? [];
+  const show = (category: string) => (!focusCategory || focusCategory === category) && !hidden.includes(category);
 
   return (
     <div className="mx-auto max-w-[1400px] px-5 py-10">
       {loading && <div role="status" className="mb-6 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">Loading current inventory… Results will appear as they arrive.</div>}
       <div className="flex flex-col gap-20">
-        {!hidden.includes("solar-panels") && <SolarPanelsSection sectionRef={refs["solar-panels"]} data={data.panels} prefs={prefs} />}
-        {!hidden.includes("inverters") && <InvertersSection sectionRef={refs["inverters"]} data={data.inverters} prefs={prefs} />}
-        {!hidden.includes("storage") && <StorageSection sectionRef={refs["storage"]} data={data.storage} prefs={prefs} />}
-        {!hidden.includes("racking") && <GenericProductSection sectionRef={refs["racking"]} id="racking" title="Racking & Mounts" data={data.racking} emptyMessage="No racking products currently available." prefs={prefs} />}
-        {!hidden.includes("accessories") && <GenericProductSection sectionRef={refs["accessories"]} id="accessories" title="Accessories & Cables" data={data.accessories} emptyMessage="No accessories currently available." prefs={prefs} />}
-        {!hidden.includes("diy") && <GenericProductSection sectionRef={refs["diy"]} id="diy" title="DIY & Off-Grid Kits" data={data.diy} emptyMessage="No DIY kits currently available." prefs={prefs} />}
-        {!hidden.includes("components") && <GenericProductSection sectionRef={refs["components"]} id="components" title="Components & Transformers" data={data.components} emptyMessage="No components currently available." prefs={prefs} />}
-        {!hidden.includes("misc") && <GenericProductSection sectionRef={refs["misc"]} id="misc" title="EV Chargers" data={data.misc} emptyMessage="No EV chargers currently available." prefs={prefs} />}
+        {show("solar-panels") && <SolarPanelsSection sectionRef={refs["solar-panels"]} data={data.panels} prefs={prefs} />}
+        {show("inverters") && <InvertersSection sectionRef={refs["inverters"]} data={data.inverters} prefs={prefs} />}
+        {show("storage") && <StorageSection sectionRef={refs["storage"]} data={data.storage} prefs={prefs} />}
+        {show("racking") && <GenericProductSection sectionRef={refs["racking"]} id="racking" title="Racking & Mounts" data={data.racking} emptyMessage="No racking products currently available." prefs={prefs} />}
+        {show("accessories") && <GenericProductSection sectionRef={refs["accessories"]} id="accessories" title="Accessories & Cables" data={data.accessories} emptyMessage="No accessories currently available." prefs={prefs} />}
+        {show("diy") && <GenericProductSection sectionRef={refs["diy"]} id="diy" title="DIY & Off-Grid Kits" data={data.diy} emptyMessage="No DIY kits currently available." prefs={prefs} />}
+        {show("components") && <GenericProductSection sectionRef={refs["components"]} id="components" title="Components & Transformers" data={data.components} emptyMessage="No components currently available." prefs={prefs} />}
+        {show("misc") && <GenericProductSection sectionRef={refs["misc"]} id="misc" title="EV Chargers" data={data.misc} emptyMessage="No EV chargers currently available." prefs={prefs} />}
       </div>
     </div>
   );
