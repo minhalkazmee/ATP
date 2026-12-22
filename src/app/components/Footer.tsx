@@ -2,20 +2,33 @@ const font = "Inter, sans-serif";
 
 export function Footer() {
   return (
-    <footer id="footer" style={{ background: "#0B2545", height: "80px" }}>
-      <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-5">
-        {/* Logo */}
-        <a href="/" className="flex items-center">
-          <img
-            src="https://www.sunhub.com/assets/images/revamp/logo.svg"
-            alt="Sunhub"
-            style={{ height: "22px", filter: "brightness(0) invert(1)" }}
-          />
-        </a>
+    <footer id="footer" style={{ background: "#0B2545" }}>
+      <div className="mx-auto max-w-7xl px-5 py-6">
+        <nav aria-label="Inventory and liquidation categories" className="mb-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/70">
+          <a href="/inventory/solar-panels">Solar Panels</a>
+          <a href="/inventory/inverters">Inverters</a>
+          <a href="/inventory/storage">Storage</a>
+          <a href="/inventory/racking">Racking</a>
+          <a href="/inventory/accessories">Accessories</a>
+          <a href="/inventory/diy">DIY &amp; Smart Energy</a>
+          <a href="/inventory/components">Components</a>
+          <a href="/inventory/misc">EV Chargers</a>
+          <a href="/liquidation">Liquidation</a>
+          <a href="/liquidation/accessories/pegasus">Pegasus</a>
+        </nav>
+        <div className="flex items-center justify-between">
+          {/* Logo */}
+          <a href="/" className="flex items-center">
+            <img
+              src="https://www.sunhub.com/assets/images/revamp/logo.svg"
+              alt="Sunhub"
+              style={{ height: "22px", filter: "brightness(0) invert(1)" }}
+            />
+          </a>
 
 
-        {/* Right */}
-        <div className="flex flex-col items-end gap-1">
+          {/* Right */}
+          <div className="flex flex-col items-end gap-1">
           <a
             href="mailto:sales@sunhub.com"
             style={{
@@ -53,6 +66,7 @@ export function Footer() {
             >
               Privacy Policy
             </a>
+          </div>
           </div>
         </div>
       </div>

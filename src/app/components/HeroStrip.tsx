@@ -5,9 +5,10 @@ interface HeroStripProps {
   data: DealsData | null;
   loading: boolean;
   error?: string | null;
+  title?: string;
 }
 
-export function HeroStrip({ data, loading, error }: HeroStripProps) {
+export function HeroStrip({ data, loading, error, title = 'Available Inventory' }: HeroStripProps) {
   let panelsDeals = 0, panelsMws = 0, panelsQty = 0;
   let invertersDeals = 0, invertersMws = 0, invertersQty = 0;
   let storageDeals = 0, storageMws = 0, storageQty = 0;
@@ -84,7 +85,7 @@ export function HeroStrip({ data, loading, error }: HeroStripProps) {
               lineHeight: 1.15,
             }}
           >
-            Available Inventory
+            {title}
           </h1>
           <p
             className="mx-auto mt-4 max-w-lg"

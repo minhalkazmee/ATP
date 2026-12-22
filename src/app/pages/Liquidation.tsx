@@ -239,7 +239,7 @@ function SectionFooter({ filtered, total }: { filtered: number; total: number })
    HERO (matches homepage HeroStrip style)
    ════════════════════════════════════ */
 
-function LiquidationHero({ data }: { data: LiquidationData }) {
+function LiquidationHero({ data, title = 'Liquidation Inventory', description = 'Solar panels, inverters, and equipment at wholesale liquidation prices. Contact us for pricing and availability.' }: { data: LiquidationData; title?: string; description?: string }) {
   const totalDeals = Object.values(data).reduce((sum, rows) => sum + rows.length, 0);
 
   const dealsMotionValue = useMotionValue(0);
@@ -272,10 +272,10 @@ function LiquidationHero({ data }: { data: LiquidationData }) {
       <div className="mx-auto max-w-[1400px]">
         <div className="text-center mb-10">
           <h1 style={{ fontFamily: font, fontWeight: 600, fontSize: "clamp(2rem, 4.5vw, 3.2rem)", color: "#1f2937", letterSpacing: "-0.03em", lineHeight: 1.15 }}>
-            Liquidation Inventory
+            {title}
           </h1>
           <p className="mx-auto mt-4 max-w-lg" style={{ fontFamily: font, fontWeight: 500, fontSize: "1.05rem", color: "#6B7280", lineHeight: 1.5 }}>
-            Solar panels, inverters, and equipment at wholesale liquidation prices. Contact us for pricing and availability.
+            {description}
           </p>
         </div>
 
@@ -399,15 +399,15 @@ function ModulesSection({ id, title, icon, data, categoryLabel }: {
    EQUIPMENT SECTIONS
    ════════════════════════════════════ */
 
-function EquipmentSection({ tab, data }: { tab: "inverters" | "batteries" | "accessories"; data: LiquidationEquipment[] }) {
+function EquipmentSection({ tab, data, initialBrand = 'All' }: { tab: "inverters" | "batteries" | "accessories"; data: LiquidationEquipment[]; initialBrand?: string }) {
   const title = { inverters: "Inverters", batteries: "Batteries", accessories: "Accessories" }[tab];
   const typeLabel = tab === "batteries" ? "Sector" : "Type";
   const field = { inverters: "power", batteries: "capacity", accessories: "notes" } as const;
   const detail = field[tab];
   const detailLabel = { power: "Power", capacity: "Capacity", notes: "Notes" }[detail];
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
-  const [brandFilter, setBrandFilter] = useState("All");
+  const [visibleCount, setVisibleCount] = useState(initialBrand === 'Pegasus' ? Number.POSITIVE_INFINITY : ITEMS_PER_PAGE);
+  const [brandFilter, setBrandFilter] = useState(initialBrand);
   const [typeFilter, setTypeFilter] = useState("All");
 
   const brands = useMemo(() => [...new Set(data.map(r => r.brand).filter(Boolean))].sort(), [data]);
@@ -424,6 +424,9 @@ function EquipmentSection({ tab, data }: { tab: "inverters" | "batteries" | "acc
   return (
     <section id={`liq-${tab}`} className="scroll-mt-[90px]">
       <SectionHeading title={title} />
+      {tab === 'accessories' && initialBrand !== 'Pegasus' && brands.includes('Pegasus') && (
+        <p className="mb-5 text-sm text-gray-600">Browse <a className="font-semibold text-[#FF6B00] underline" href="/liquidation/accessories/pegasus">Pegasus liquidation accessories</a>.</p>
+      )}
 
       <div className="mb-6 rounded-xl p-4" style={{ background: "#FAFAFA", border: "1px solid #F3F4F6" }}>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -502,7 +505,9 @@ function EquipmentSection({ tab, data }: { tab: "inverters" | "batteries" | "acc
    MAIN PAGE
    ════════════════════════════════════ */
 
-export default function Liquidation({ scrollTo }: { scrollTo?: string }) {
+type FocusCategory = keyof LiquidationData;
+
+export default function Liquidation({ scrollTo, focusCategory, brand }: { scrollTo?: string; focusCategory?: FocusCategory; brand?: string }) {
   const [data, setData] = useState<LiquidationData>({ residentialModules: [], ciModules: [], inverters: [], batteries: [], accessories: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -541,7 +546,9 @@ export default function Liquidation({ scrollTo }: { scrollTo?: string }) {
   return (
     <div className="min-h-screen bg-white" style={{ fontFamily: font }}>
       <Navbar />
-      <LiquidationHero data={data} />
+      <LiquidationHero data={data}
+        title={brand ? `${brand} Liquidation Accessories` : focusCategory ? ({ residentialModules: 'Residential Solar Module Liquidation', ciModules: 'Commercial Solar Module Liquidation', inverters: 'Liquidation Inverters', batteries: 'Liquidation Batteries', accessories: 'Liquidation Accessories' }[focusCategory]) : undefined}
+        description={brand ? `Browse ${brand} accessories and racking components available through Sunhub. Inquire for current quantity, pricing, and availability.` : undefined} />
 
       <div className="mx-auto max-w-[1400px] px-5 py-10">
         {loading ? (
@@ -560,13 +567,11 @@ export default function Liquidation({ scrollTo }: { scrollTo?: string }) {
           </div>
         ) : (
           <div className="flex flex-col gap-20">
-            <ModulesSection id="liq-residential" title="Residential Modules" categoryLabel="Liquidation - Residential Modules"
-              data={data.residentialModules} />
-            <ModulesSection id="liq-ci" title="C&I Modules" categoryLabel="Liquidation - C&I Modules"
-              data={data.ciModules} />
-            <EquipmentSection tab="inverters" data={data.inverters} />
-            <EquipmentSection tab="batteries" data={data.batteries} />
-            <EquipmentSection tab="accessories" data={data.accessories} />
+            {(!focusCategory || focusCategory === 'residentialModules') && <ModulesSection id="liq-residential" title="Residential Modules" categoryLabel="Liquidation - Residential Modules" data={data.residentialModules} />}
+            {(!focusCategory || focusCategory === 'ciModules') && <ModulesSection id="liq-ci" title="C&I Modules" categoryLabel="Liquidation - C&I Modules" data={data.ciModules} />}
+            {(!focusCategory || focusCategory === 'inverters') && <EquipmentSection tab="inverters" data={data.inverters} />}
+            {(!focusCategory || focusCategory === 'batteries') && <EquipmentSection tab="batteries" data={data.batteries} />}
+            {(!focusCategory || focusCategory === 'accessories') && <EquipmentSection tab="accessories" data={data.accessories} initialBrand={brand} />}
           </div>
         )}
       </div>
