@@ -91,7 +91,12 @@ export async function getInventory(category: string): Promise<Deal[]> {
   throw new Error(`Incomplete broker pagination for ${category}`);
 }
 
-async function template() { return readFile(join(process.cwd(), 'dist', 'index.html'), 'utf8'); }
+async function template() {
+  // A source file is bundled with the function. Build output is not reliably available there.
+  return (await readFile(join(process.cwd(), 'index.html'), 'utf8'))
+    .replace('<script type="module" src="/src/main.tsx"></script>', '<script type="module" src="/assets/app.js"></script>')
+    .replace('</head>', '<link rel="stylesheet" href="/assets/index.css" /></head>');
+}
 async function page(path: string, title: string, description: string, body: string, interactive = true) {
   let html = await template();
   const fullTitle = `${title} | Sunhub ATP`;

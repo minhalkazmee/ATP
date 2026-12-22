@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { mkdtemp } from 'node:fs/promises';
+import { access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -43,6 +44,10 @@ try {
   assert.match(home.body, /solar-panels listing 2 revision 1/);
   assert.doesNotMatch(home.body, /Inactive item/);
   assert.match(home.body, /<link rel="canonical" href="https:\/\/sunhubatp.com\/inventory\/solar-panels"/);
+  assert.match(home.body, /src="\/assets\/app.js"/);
+  assert.match(home.body, /href="\/assets\/index.css"/);
+  await access('dist/assets/app.js');
+  await access('dist/assets/index.css');
   const detail = await renderSeo('/inventory/solar-panels/solar-panels-1');
   assert.equal(detail.status, 200);
   assert.match(detail.body, /<h1>solar-panels listing 1 revision 1<\/h1>/);

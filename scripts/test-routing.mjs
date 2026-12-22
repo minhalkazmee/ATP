@@ -16,7 +16,7 @@ const expected = {
 for (const [source, destination] of Object.entries(expected)) assert.equal(rewrites.get(source), destination, source);
 assert.equal(config.trailingSlash, false);
 assert.equal(config.rewrites.at(-1).destination, '/api/seo?path=/$1');
-assert.equal(config.functions['api/seo.ts'].includeFiles, 'dist/index.html');
+assert.equal(config.functions['api/seo.ts'].includeFiles, 'index.html');
 const home = await readFile('dist/index.html', 'utf8');
 for (const path of ['/inventory/solar-panels', '/inventory/misc', '/liquidation']) assert.ok(home.includes(`href="${path}"`));
 const dashboard = await readFile('dist/dashboard/index.html', 'utf8');
