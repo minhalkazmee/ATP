@@ -2,7 +2,7 @@
 
 const SHEET_ID = '1P-vFwxjM9DOfSDW_w-rSqpW4tqxHqnFh1XF0e4vSqLM';
 const TABS = {
-  residentialModules: '1610220700',
+  residentialModules: '2021108054',
   ciModules: '765662736',
   inverters: '801981164',
   batteries: '1257060803',
@@ -11,7 +11,7 @@ const TABS = {
 
 // The visualization API drops mixed text/numeric values in the capacity column.
 async function readTab(tab: keyof typeof TABS) {
-  const response = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${TABS[tab]}`);
+  const response = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${TABS[tab]}`, { signal: AbortSignal.timeout(7000) });
   if (!response.ok) throw new Error(`${tab} export failed (${response.status})`);
   return parseCSV(await response.text());
 }
@@ -98,23 +98,27 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json(cache.data);
   }
 
-  try {
-    const [residential, commercial, inverters, batteries, accessories] = await Promise.all([
-      readTab('residentialModules'), readTab('ciModules'), readTab('inverters'),
-      readTab('batteries'), readTab('accessories'),
-    ]);
-    const data = {
-      residentialModules: parseModules(residential, 3, 'res'),
-      ciModules: parseModules(commercial, 0, 'ci'),
-      inverters: parseEquipment(inverters, 'inverters'),
-      batteries: parseEquipment(batteries, 'batteries'),
-      accessories: parseEquipment(accessories, 'accessories'),
-    };
-
-    cache = { data, ts: Date.now() };
-    res.status(200).json(data);
-  } catch (err: any) {
-    console.error('[/api/liquidation]', err?.message);
-    res.status(500).json({ error: 'Failed to fetch liquidation data' });
+  const tabs = Object.keys(TABS) as (keyof typeof TABS)[];
+  const unavailable: string[] = [];
+  const entries = await Promise.all(tabs.map(async tab => {
+    try {
+      const rows = await readTab(tab);
+      const items = tab === 'residentialModules' ? parseModules(rows, 3, 'res')
+        : tab === 'ciModules' ? parseModules(rows, 0, 'ci')
+        : parseEquipment(rows, tab);
+      return [tab, items] as const;
+    } catch (error) {
+      console.error('[/api/liquidation]', tab, error);
+      unavailable.push(tab);
+      return [tab, []] as const;
+    }
+  }));
+  const data = Object.fromEntries(entries);
+  if (unavailable.length) {
+    res.setHeader('Cache-Control', 'no-store');
+    if (unavailable.length === tabs.length) return res.status(503).json({ error: 'All tabs unavailable' });
+    return res.status(200).json({ ...data, unavailable });
   }
+  cache = { data, ts: Date.now() };
+  return res.status(200).json(data);
 }

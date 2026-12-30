@@ -239,7 +239,7 @@ function SectionFooter({ filtered, total }: { filtered: number; total: number })
    HERO (matches homepage HeroStrip style)
    ════════════════════════════════════ */
 
-function LiquidationHero({ data, title = 'Liquidation Inventory', description = 'Solar panels, inverters, and equipment at wholesale liquidation prices. Contact us for pricing and availability.' }: { data: LiquidationData; title?: string; description?: string }) {
+function LiquidationHero({ data, unavailable, title = 'Liquidation Inventory', description = 'Solar panels, inverters, and equipment at wholesale liquidation prices. Contact us for pricing and availability.' }: { data: LiquidationData; unavailable: FocusCategory[]; title?: string; description?: string }) {
   const totalDeals = Object.values(data).reduce((sum, rows) => sum + rows.length, 0);
 
   const dealsMotionValue = useMotionValue(0);
@@ -255,14 +255,14 @@ function LiquidationHero({ data, title = 'Liquidation Inventory', description = 
 
   const formatNumber = (num: number) => new Intl.NumberFormat("en-US").format(Math.round(num));
 
-  const StatBox = ({ title, deals, id }: { title: string; deals: number; id: string }) => (
+  const StatBox = ({ title, deals, id }: { title: string; deals: number | null; id: string }) => (
     <a href={`#liq-${id}`} className="rounded-lg border border-gray-200 bg-[#FAFAFA] overflow-hidden shadow-sm hover:border-orange-400">
       <div className="bg-[#EBF3FF] py-2 border-b border-gray-200">
         <h3 className="text-center font-bold text-[#0B2545] text-xs sm:text-sm uppercase tracking-wider">{title}</h3>
       </div>
       <div className="flex justify-between items-center py-2 px-4 bg-white">
         <span className="font-semibold text-gray-800 text-sm">Available Listings</span>
-        <span className="text-gray-600 text-sm">{formatNumber(deals)}</span>
+        <span className="text-gray-600 text-sm">{deals === null ? "Unavailable" : formatNumber(deals)}</span>
       </div>
     </a>
   );
@@ -292,11 +292,11 @@ function LiquidationHero({ data, title = 'Liquidation Inventory', description = 
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
-          <StatBox id="residential" title="Residential Modules" deals={data.residentialModules.length} />
-          <StatBox id="ci" title="C&I Modules" deals={data.ciModules.length} />
-          <StatBox id="inverters" title="Inverters" deals={data.inverters.length} />
-          <StatBox id="batteries" title="Batteries" deals={data.batteries.length} />
-          <StatBox id="accessories" title="Accessories" deals={data.accessories.length} />
+          <StatBox id="residential" title="Residential Modules" deals={unavailable.includes('residentialModules') ? null : data.residentialModules.length} />
+          <StatBox id="ci" title="C&I Modules" deals={unavailable.includes('ciModules') ? null : data.ciModules.length} />
+          <StatBox id="inverters" title="Inverters" deals={unavailable.includes('inverters') ? null : data.inverters.length} />
+          <StatBox id="batteries" title="Batteries" deals={unavailable.includes('batteries') ? null : data.batteries.length} />
+          <StatBox id="accessories" title="Accessories" deals={unavailable.includes('accessories') ? null : data.accessories.length} />
         </div>
       </div>
     </section>
@@ -505,9 +505,19 @@ function EquipmentSection({ tab, data, initialBrand = 'All' }: { tab: "inverters
    MAIN PAGE
    ════════════════════════════════════ */
 
+function UnavailableSection({ id, title }: { id: string; title: string }) {
+  return (
+    <section id={id} className="scroll-mt-[90px]">
+      <SectionHeading title={title} />
+      <p role="status">Listings are temporarily unavailable. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>
+    </section>
+  );
+}
+
 type FocusCategory = keyof LiquidationData;
 
 export default function Liquidation({ scrollTo, focusCategory, brand }: { scrollTo?: string; focusCategory?: FocusCategory; brand?: string }) {
+  const [unavailable, setUnavailable] = useState<FocusCategory[]>([]);
   const [data, setData] = useState<LiquidationData>({ residentialModules: [], ciModules: [], inverters: [], batteries: [], accessories: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -526,7 +536,9 @@ export default function Liquidation({ scrollTo, focusCategory, brand }: { scroll
       try {
         const resp = await fetch('/api/liquidation');
         if (!resp.ok) throw new Error(`API ${resp.status}`);
-        setData(await resp.json());
+        const { unavailable = [], ...inventory } = await resp.json();
+        setUnavailable(unavailable);
+        setData(inventory);
       } catch (err: any) {
         setError(err.message || 'Failed to load liquidation inventory');
       } finally {
@@ -546,7 +558,7 @@ export default function Liquidation({ scrollTo, focusCategory, brand }: { scroll
   return (
     <div className="min-h-screen bg-white" style={{ fontFamily: font }}>
       <Navbar />
-      <LiquidationHero data={data}
+      <LiquidationHero data={data} unavailable={unavailable}
         title={brand ? `${brand} Liquidation Accessories` : focusCategory ? ({ residentialModules: 'Residential Solar Module Liquidation', ciModules: 'Commercial Solar Module Liquidation', inverters: 'Liquidation Inverters', batteries: 'Liquidation Batteries', accessories: 'Liquidation Accessories' }[focusCategory]) : undefined}
         description={brand ? `Browse ${brand} accessories and racking components available through Sunhub. Inquire for current quantity, pricing, and availability.` : undefined} />
 
@@ -567,11 +579,21 @@ export default function Liquidation({ scrollTo, focusCategory, brand }: { scroll
           </div>
         ) : (
           <div className="flex flex-col gap-20">
-            {(!focusCategory || focusCategory === 'residentialModules') && <ModulesSection id="liq-residential" title="Residential Modules" categoryLabel="Liquidation - Residential Modules" data={data.residentialModules} />}
-            {(!focusCategory || focusCategory === 'ciModules') && <ModulesSection id="liq-ci" title="C&I Modules" categoryLabel="Liquidation - C&I Modules" data={data.ciModules} />}
-            {(!focusCategory || focusCategory === 'inverters') && <EquipmentSection tab="inverters" data={data.inverters} />}
-            {(!focusCategory || focusCategory === 'batteries') && <EquipmentSection tab="batteries" data={data.batteries} />}
-            {(!focusCategory || focusCategory === 'accessories') && <EquipmentSection tab="accessories" data={data.accessories} initialBrand={brand} />}
+            {(!focusCategory || focusCategory === 'residentialModules') && (unavailable.includes('residentialModules')
+              ? <UnavailableSection id="liq-residential" title="Residential Modules" />
+              : <ModulesSection id="liq-residential" title="Residential Modules" categoryLabel="Liquidation - Residential Modules" data={data.residentialModules} />)}
+            {(!focusCategory || focusCategory === 'ciModules') && (unavailable.includes('ciModules')
+              ? <UnavailableSection id="liq-ci" title="C&I Modules" />
+              : <ModulesSection id="liq-ci" title="C&I Modules" categoryLabel="Liquidation - C&I Modules" data={data.ciModules} />)}
+            {(!focusCategory || focusCategory === 'inverters') && (unavailable.includes('inverters')
+              ? <UnavailableSection id="liq-inverters" title="Inverters" />
+              : <EquipmentSection tab="inverters" data={data.inverters} />)}
+            {(!focusCategory || focusCategory === 'batteries') && (unavailable.includes('batteries')
+              ? <UnavailableSection id="liq-batteries" title="Batteries" />
+              : <EquipmentSection tab="batteries" data={data.batteries} />)}
+            {(!focusCategory || focusCategory === 'accessories') && (unavailable.includes('accessories')
+              ? <UnavailableSection id="liq-accessories" title="Accessories" />
+              : <EquipmentSection tab="accessories" data={data.accessories} initialBrand={brand} />)}
           </div>
         )}
       </div>

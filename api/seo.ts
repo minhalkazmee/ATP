@@ -23,16 +23,17 @@ const liquidationCategories = [
 ] as const;
 type Deal = { listing_id?: string; status?: string; title?: string; brand?: string; part_no?: string; wattage?: number; quantity?: number; totalQty?: number; state?: string; sub_category?: string };
 type LiquidationItem = { id: string; brand?: string; partNum?: string; model?: string; power?: string; capacity?: string; totalWatts?: string; notes?: string; type?: string };
+type LiquidationFeed = Record<string, LiquidationItem[]> & { unavailable?: string[] };
 const memory = new Map<string, { until: number; items: Deal[] }>();
-let liquidationCache: { until: number; data: Record<string, LiquidationItem[]> } | undefined;
+let liquidationCache: { until: number; data: LiquidationFeed } | undefined;
 
-async function getLiquidationData(): Promise<Record<string, LiquidationItem[]>> {
+async function getLiquidationData(): Promise<LiquidationFeed> {
   if (liquidationCache && liquidationCache.until > Date.now()) return liquidationCache.data;
   const response = await fetch(`${SITE}/api/liquidation`, { signal: AbortSignal.timeout(12000) });
   if (!response.ok) throw new Error(`Liquidation API HTTP ${response.status}`);
   const data = await response.json();
   if (!liquidationCategories.every(category => Array.isArray(data[category.key]))) throw new Error('Invalid liquidation API response');
-  liquidationCache = { until: Date.now() + 60_000, data };
+  if (!data.unavailable?.length) liquidationCache = { until: Date.now() + 60_000, data };
   return data;
 }
 
@@ -161,11 +162,14 @@ export async function renderSeo(path: string): Promise<{ status: number; type: s
   if (segments[0] === 'liquidation') {
     const data = await getLiquidationData();
     if (segments.length === 1) {
-      const body = `<h1>Solar Equipment Liquidation</h1><p>Browse current liquidation listings by category.</p><ul>${liquidationCategories.map(c => `<li><a href="/liquidation/${c.slug}">${esc(c.title)}</a> — ${(data[c.key] as LiquidationItem[]).length} listings</li>`).join('')}</ul><p><a href="/liquidation/accessories/pegasus">Pegasus accessories</a></p>`;
+      const body = `<h1>Solar Equipment Liquidation</h1><p>Browse current liquidation listings by category.</p><ul>${liquidationCategories.map(c => `<li><a href="/liquidation/${c.slug}">${esc(c.title)}</a> — ${data.unavailable?.includes(c.key) ? 'Temporarily unavailable' : data[c.key].length + ' listings'}</li>`).join('')}</ul><p><a href="/liquidation/accessories/pegasus">Pegasus accessories</a></p>`;
       return { status: 200, type: 'text/html; charset=utf-8', body: await page(path, 'Solar Equipment Liquidation', 'Browse current solar module, inverter, battery and accessory liquidation listings from Sunhub.', body) };
     }
     const category = liquidationCategories.find(c => c.slug === segments[1]);
     if (!category) return { status: 404, type: 'text/plain', body: 'Not found' };
+    if (data.unavailable?.includes(category.key)) {
+      return { status: 503, type: 'text/html; charset=utf-8', body: '<p>This category is temporarily unavailable. <a href="/liquidation">Browse other liquidation listings</a></p>' };
+    }
     const all = liquidationEntries(category.slug, data[category.key] as LiquidationItem[]);
     if (segments.length === 3 && segments[2] === 'pegasus' && category.slug === 'accessories') {
       const items = all.filter(entry => entry.item.brand?.trim().toLowerCase() === 'pegasus');
